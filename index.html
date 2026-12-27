@@ -1,0 +1,224 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LensMatch — Event Photo Finder</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="css/styles.css">
+</head>
+<body>
+
+  <!-- SCREEN 1: SUPER ADMIN LOGIN -->
+  <section id="viewLogin" class="login-wrap">
+    <div class="login-card">
+      <div class="flex between center mb-16">
+        <span class="brand"><span class="logo-dot"></span> LensMatch</span>
+        <button type="button" class="btn btn-light btn-sm" id="openSetupBtn">⚙ Setup</button>
+      </div>
+
+      <h2 style="margin:0 0 4px;font-size:23px;">Admin Login</h2>
+      <div class="xs muted mb-16">Manage events, Drive links &amp; QR codes</div>
+
+      <form id="loginForm" class="flex" style="flex-direction:column;gap:12px;">
+        <div class="field">
+          <label for="loginEmail">Email</label>
+          <input id="loginEmail" class="input" type="email" placeholder="admin@lensmatch.local" required>
+        </div>
+        <div class="field">
+          <label for="loginPass">Password</label>
+          <input id="loginPass" class="input" type="password" placeholder="••••••••" required>
+        </div>
+        <button type="submit" class="btn btn-dark btn-lg mt-8" id="loginBtn">Login</button>
+      </form>
+
+      <div id="demoBar" class="mt-16 hidden" style="padding-top:14px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:center;flex-wrap:wrap;">
+        <button type="button" class="btn btn-light btn-sm" id="demoAdminBtn">Demo Admin</button>
+        <button type="button" class="btn btn-accent btn-sm" id="demoGuestBtn">Demo Guest QR</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- TOPBAR (Admin Only) -->
+  <header id="topbar" class="topbar hidden">
+    <div class="topbar-in">
+      <span class="brand"><span class="logo-dot"></span> LensMatch</span>
+      <div class="flex center gap-8">
+        <span class="mode-pill hide-sm" data-mode-pill><span class="mode-dot"></span><span class="mode-label">Demo</span></span>
+        <button type="button" class="btn btn-light btn-sm" id="topSetupBtn">⚙</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="logoutBtn">Logout</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- SCREEN 2: SUPER ADMIN PANEL (Simple Events List!) -->
+  <main id="viewAdmin" class="container hidden">
+    <div class="flex between center wrap gap-12 mb-16">
+      <div>
+        <h1 style="font-family:var(--serif);font-size:30px;margin:0;">Events</h1>
+        <div class="xs muted mt-8">1. Add Event &amp; Drive Link → 2. Share Link with Camera Man → 3. Scan Faces &amp; Print QR</div>
+      </div>
+      <button type="button" class="btn btn-accent btn-lg" id="openAddEventBtn">+ Add Event</button>
+    </div>
+
+    <!-- Active Face-Scan Progress -->
+    <div id="scanBar" class="card mb-16 hidden">
+      <div class="flex between xs mb-12">
+        <strong id="scanText">Scanning faces…</strong>
+        <span class="mono muted" id="scanPct">0%</span>
+      </div>
+      <div class="progress"><div id="scanFill" style="width:0%;"></div></div>
+    </div>
+
+    <div id="eventList" class="event-list"></div>
+    <div id="emptyEvents" class="card hidden" style="text-align:center;padding:48px 20px;color:var(--muted);">
+      No events yet — click <strong>+ Add Event</strong>.
+    </div>
+  </main>
+
+  <!-- SCREEN 3: GUEST QR SCREEN (No Login — Selfie -> Match -> Download!) -->
+  <main id="viewGuest" class="qr-wrap hidden">
+    <div style="text-align:center;">
+      <span class="badge b-gold" id="gDate"></span>
+      <h1 style="font-family:var(--serif);font-size:clamp(1.9rem,4.5vw,2.7rem);margin:10px 0 4px;" id="gTitle">Event Photos</h1>
+      <div class="sm muted" id="gSub"></div>
+    </div>
+
+    <div id="gError" class="card hidden" style="max-width:400px;margin:20px auto;text-align:center;color:var(--red);"></div>
+
+    <div class="selfie-card" id="gSelfieCard">
+      <div class="selfie-ring" id="gRing">
+        <svg id="gIcon" width="46" height="46" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" style="color:var(--muted);">
+          <circle cx="12" cy="8.5" r="3.8"/>
+          <path d="M5.5 19.5c0-3.3 2.9-5.8 6.5-5.8s6.5 2.5 6.5 5.8"/>
+        </svg>
+        <img id="gImg" class="hidden" alt="Selfie">
+        <video id="gVideo" class="hidden" autoplay playsinline muted></video>
+      </div>
+
+      <h3 style="margin:0 0 4px;font-size:20px;" id="gHeading">Upload a Selfie</h3>
+      <div class="sm muted" id="gStatus">See only photos with your face</div>
+
+      <div class="flex gap-8 wrap mt-16" style="justify-content:center;">
+        <label class="btn btn-accent btn-lg" for="gFile" style="cursor:pointer;">📸 Take / Upload Selfie</label>
+        <input id="gFile" type="file" accept="image/*" capture="user" class="hidden">
+        <button type="button" class="btn btn-light" id="gCamBtn">Camera</button>
+        <button type="button" class="btn btn-dark hidden" id="gSnapBtn">Capture</button>
+        <button type="button" class="btn btn-ghost btn-sm hidden" id="gStopBtn">Cancel</button>
+      </div>
+
+      <div id="gDemoFaces" class="hidden mt-16" style="padding-top:14px;border-top:1px solid var(--border);">
+        <div class="xs muted mb-12">Try demo face:</div>
+        <div id="gDemoList" class="flex gap-8 wrap" style="justify-content:center;"></div>
+      </div>
+    </div>
+
+    <div id="gResults" class="hidden">
+      <div class="card flex between center wrap gap-12 mb-16" style="padding:12px 16px;">
+        <strong id="gMatchTitle">Your Photos</strong>
+        <div class="flex center gap-12 wrap">
+          <label class="flex center gap-8 xs muted">
+            <span>Strict</span>
+            <input type="range" id="gThresh" min="0.35" max="0.70" step="0.01" value="0.52" style="width:100px;accent-color:var(--accent);">
+            <span>Wide</span>
+          </label>
+          <button type="button" class="btn btn-light btn-sm" id="gResetBtn">New Selfie</button>
+        </div>
+      </div>
+      <div id="gGrid" class="photo-grid"></div>
+      <div id="gNoMatch" class="card hidden" style="text-align:center;padding:34px;color:var(--muted);">
+        No match yet — slide toward <strong>Wide</strong> or try another selfie.
+      </div>
+    </div>
+  </main>
+
+  <!-- MODAL: Setup (Apps Script URL) -->
+  <div class="modal-bg" id="mSetup">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Connect Google Script</h3>
+        <button class="btn btn-ghost" data-close-modal="mSetup">&times;</button>
+      </div>
+      <div class="field mb-16">
+        <label>Apps Script Web App URL</label>
+        <input id="apiUrlInput" class="input mono" placeholder="https://script.google.com/macros/s/.../exec">
+      </div>
+      <div id="setupMsg" class="xs mb-12 hidden"></div>
+      <div class="flex between wrap gap-8">
+        <button type="button" class="btn btn-ghost btn-sm" id="useDemoBtn">Use Demo</button>
+        <div class="flex gap-8">
+          <button type="button" class="btn btn-light btn-sm" id="testUrlBtn">Test</button>
+          <button type="button" class="btn btn-dark btn-sm" id="saveUrlBtn">Save</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL: Add Event -->
+  <div class="modal-bg" id="mAddEvent">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Add Event</h3>
+        <button class="btn btn-ghost" data-close-modal="mAddEvent">&times;</button>
+      </div>
+      <form id="addEventForm" class="flex" style="flex-direction:column;gap:14px;">
+        <div class="field">
+          <label>Event Name *</label>
+          <input id="evName" class="input" placeholder="e.g. Sharma Wedding" required>
+        </div>
+        <div class="field">
+          <label>Date</label>
+          <input id="evDate" class="input" type="date">
+        </div>
+        <div class="field">
+          <label>Google Drive Folder Link <span class="muted">(optional — share this with Camera Man!)</span></label>
+          <input id="evFolder" class="input mono" placeholder="https://drive.google.com/drive/folders/...">
+          <span class="xs muted">Leave blank to auto-create a new Drive folder.</span>
+        </div>
+        <div class="flex between mt-8">
+          <button type="button" class="btn btn-ghost" data-close-modal="mAddEvent">Cancel</button>
+          <button type="submit" class="btn btn-accent">Create Event &amp; QR</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL: Event QR Code Poster -->
+  <div class="modal-bg" id="mQr">
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Event QR Code</h3>
+        <button class="btn btn-ghost" data-close-modal="mQr">&times;</button>
+      </div>
+      <div class="qr-poster">
+        <div style="font-family:var(--serif);font-size:24px;" id="pTitle"></div>
+        <div class="xs muted mt-8" id="pDate"></div>
+        <div class="qr-box" id="pQrCanvas"></div>
+        <div style="font-weight:700;">Scan to Find Your Photos</div>
+      </div>
+      <div class="copy-row mt-16 no-print">
+        <code id="pUrl"></code>
+        <button type="button" class="btn btn-light btn-sm" id="pCopyBtn">Copy</button>
+        <a class="btn btn-light btn-sm" id="pOpenBtn" href="#" target="_blank">Open</a>
+      </div>
+      <div class="flex between mt-16 no-print">
+        <button type="button" class="btn btn-light" onclick="window.print()">Print</button>
+        <button type="button" class="btn btn-accent" id="pDlBtn">Download PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden direct upload input (used when Admin clicks Upload on an event card) -->
+  <input type="file" id="directUploadInput" accept="image/jpeg,image/png,image/webp" multiple class="hidden">
+
+  <script src="js/config.js"></script>
+  <script src="js/ui.js"></script>
+  <script src="js/demo-data.js"></script>
+  <script src="js/api.js"></script>
+  <script src="js/face-engine.js"></script>
+  <script src="js/qr-poster.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
