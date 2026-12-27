@@ -213,25 +213,42 @@
 
   async function openQrModal(ev) {
     if (!ev) return;
-    activePoster = ev;
+    const shareUrl = C.buildQrUrl(ev.eventId, ev.qrUrl);
+    activePoster = Object.assign({}, ev, { shareUrl });
     $('pTitle').textContent = ev.eventName;
     $('pDate').textContent = UI.formatDate(ev.eventDate);
-    $('pUrl').textContent = ev.qrUrl;
-    $('pOpenBtn').href = ev.qrUrl;
-    await window.LMQrPoster.renderQrInto($('pQrCanvas'), ev.qrUrl, 210);
+    $('pUrl').textContent = shareUrl;
+    $('pOpenBtn').href = shareUrl;
+    $('pLocalWarn').classList.toggle('hidden', !C.isLocalOrigin());
+    await window.LMQrPoster.renderQrInto($('pQrCanvas'), shareUrl, 220);
     UI.openModal('mQr');
   }
 
   /* ---------------- GUEST QR SCREEN ---------------- */
   async function openGuest(eventId) {
     show('viewGuest');
+    $('gSelfieCard').classList.remove('hidden');
+    $('gError').classList.add('hidden');
+    $('gResults').classList.add('hidden');
+    $('gStatus').textContent = 'Loading event photos…';
     try {
       guestBundle = await API.getEvent(eventId);
       const { event, photos } = guestBundle;
+      const totalFaces = photos.reduce((s, p) => s + (Array.isArray(p.faces) ? p.faces.length : 0), 0);
+
       document.title = event.eventName;
       $('gDate').textContent = UI.formatDate(event.eventDate);
       $('gTitle').textContent = event.eventName;
-      $('gSub').textContent = `${photos.length} photos ready`;
+      $('gSub').textContent = `${photos.length} photos · ${totalFaces} faces ready`;
+      $('gThresh').value = String(C.DEFAULT_MATCH_THRESHOLD);
+
+      if (photos.length === 0) {
+        $('gStatus').textContent = 'No photos uploaded yet — check back soon!';
+      } else if (totalFaces === 0) {
+        $('gStatus').textContent = 'Photos uploaded — admin needs to click "Sync & Scan Faces".';
+      } else {
+        $('gStatus').textContent = 'Upload your picture to see all photos with you';
+      }
 
       if (API.isDemo()) {
         const faces = window.LMDemoData.getPersonas();
@@ -254,7 +271,7 @@
     } catch (err) {
       $('gSelfieCard').classList.add('hidden');
       $('gError').classList.remove('hidden');
-      $('gError').textContent = err.message;
+      $('gError').innerHTML = `<strong>Cannot open event</strong><div class="sm mt-8">${UI.escapeHtml(err.message)}</div>`;
     }
   }
 
@@ -286,13 +303,15 @@
 
   function runMatch() {
     if (!guestBundle || !guestDesc) return;
-    const thresh = Number($('gThresh').value) || 0.52;
+    const thresh = Number($('gThresh').value) || C.DEFAULT_MATCH_THRESHOLD;
     const matches = [];
 
     guestBundle.photos.forEach((ph) => {
       let best = Infinity;
-      (ph.faces || []).forEach((d) => {
-        const dist = Face.euclideanDistance(guestDesc, d);
+      (ph.faces || []).forEach((item) => {
+        const vec = Array.isArray(item) ? item : (item && Array.isArray(item.descriptor) ? item.descriptor : null);
+        if (!vec || !vec.length) return;
+        const dist = Face.euclideanDistance(guestDesc, vec);
         if (dist < best) best = dist;
       });
       if (best <= thresh) {
@@ -304,7 +323,9 @@
     $('gResults').classList.remove('hidden');
     $('gMatchTitle').textContent = `${matches.length} Photo${matches.length === 1 ? '' : 's'} Found`;
     $('gHeading').textContent = matches.length ? 'Here Are Your Photos!' : 'No Match Found';
-    $('gStatus').textContent = matches.length ? 'Tap any photo to zoom or download.' : 'Try a clearer selfie.';
+    $('gStatus').textContent = matches.length
+      ? 'Tap any photo to zoom or click Download.'
+      : (API.isDemo() ? 'Demo uses sample faces — tap Maya, Arjun, or Priya, or connect Google Script.' : 'Try moving the slider toward Wide or upload a clearer photo.');
     $('gNoMatch').classList.toggle('hidden', matches.length > 0);
 
     $('gGrid').innerHTML = matches.map((m, i) => `
@@ -407,7 +428,7 @@
     });
 
     $('directUploadInput').addEventListener('change', () => handleDirectUpload($('directUploadInput').files));
-    $('pCopyBtn').addEventListener('click', () => activePoster && UI.copyText(activePoster.qrUrl, 'QR link copied!'));
+    $('pCopyBtn').addEventListener('click', () => activePoster && UI.copyText(activePoster.shareUrl || activePoster.qrUrl, 'QR link copied!'));
     $('pDlBtn').addEventListener('click', () => {
       if (!activePoster) return;
       window.LMQrPoster.downloadPosterPng({
@@ -415,7 +436,7 @@
         eventName: activePoster.eventName,
         eventDate: UI.formatDate(activePoster.eventDate),
         venue: '',
-        url: activePoster.qrUrl,
+        url: activePoster.shareUrl || activePoster.qrUrl,
         brandColor: '#B4834C'
       });
     });

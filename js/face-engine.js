@@ -135,22 +135,30 @@ window.LMFaceEngine = (function () {
   }
 
   /**
-   * Extract the dominant face descriptor from a guest selfie.
+   * Extract the dominant (largest) face descriptor from a guest selfie.
+   * Picks the largest face so background bystanders don't steal the match.
    */
   async function extractSelfieDescriptor(input, onStatus) {
     const faceapi = await ensureModels(onStatus);
     const img = await loadImageElement(input);
-    const resized = resizeToCanvas(img, 720, 0.9);
-    const options = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.4 });
-    const det = await faceapi
-      .detectSingleFace(resized.canvas, options)
+    const resized = resizeToCanvas(img, 960, 0.92);
+    const options = new faceapi.SsdMobilenetv1Options({ minConfidence: 0.32 });
+    const detections = await faceapi
+      .detectAllFaces(resized.canvas, options)
       .withFaceLandmarks()
-      .withFaceDescriptor();
+      .withFaceDescriptors();
 
-    if (!det) {
-      throw new Error('No clear face detected in this selfie. Please try a well-lit, front-facing photo.');
+    if (!detections || detections.length === 0) {
+      throw new Error('No face found in your selfie. Please try a bright, front-facing photo.');
     }
-    return Array.from(det.descriptor);
+
+    // Choose the largest face box (closest person to the camera = the guest!)
+    detections.sort((a, b) => {
+      const areaA = a.detection.box.width * a.detection.box.height;
+      const areaB = b.detection.box.width * b.detection.box.height;
+      return areaB - areaA;
+    });
+    return Array.from(detections[0].descriptor);
   }
 
   /**

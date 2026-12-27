@@ -58,7 +58,7 @@ window.LMApi = (function () {
           eventDate: p.eventDate || new Date().toISOString().slice(0, 10),
           folderId: fid,
           folderUrl: 'https://drive.google.com/drive/folders/' + fid,
-          qrUrl: C.getSiteUrl() + '/index.html?e=' + id
+          qrUrl: C.buildQrUrl(id)
         };
         db.events.unshift(ev);
         window.LMDemoData.save(db);

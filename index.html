@@ -102,9 +102,9 @@
       <div class="sm muted" id="gStatus">See only photos with your face</div>
 
       <div class="flex gap-8 wrap mt-16" style="justify-content:center;">
-        <label class="btn btn-accent btn-lg" for="gFile" style="cursor:pointer;">📸 Take / Upload Selfie</label>
-        <input id="gFile" type="file" accept="image/*" capture="user" class="hidden">
-        <button type="button" class="btn btn-light" id="gCamBtn">Camera</button>
+        <label class="btn btn-accent btn-lg" for="gFile" style="cursor:pointer;">📸 Upload Your Picture</label>
+        <input id="gFile" type="file" accept="image/*" class="hidden">
+        <button type="button" class="btn btn-light" id="gCamBtn">Live Camera</button>
         <button type="button" class="btn btn-dark hidden" id="gSnapBtn">Capture</button>
         <button type="button" class="btn btn-ghost btn-sm hidden" id="gStopBtn">Cancel</button>
       </div>
@@ -198,7 +198,10 @@
         <div class="qr-box" id="pQrCanvas"></div>
         <div style="font-weight:700;">Scan to Find Your Photos</div>
       </div>
-      <div class="copy-row mt-16 no-print">
+      <div id="pLocalWarn" class="hidden mt-12" style="padding:10px 12px;border-radius:10px;background:#fef3c7;color:#92400e;font-size:12px;">
+        ⚠ You are on <strong>localhost / local file</strong> — phone cameras cannot open this link. Host the <code>frontend</code> folder online (Netlify / GitHub Pages) to scan from phones.
+      </div>
+      <div class="copy-row mt-12 no-print">
         <code id="pUrl"></code>
         <button type="button" class="btn btn-light btn-sm" id="pCopyBtn">Copy</button>
         <a class="btn btn-light btn-sm" id="pOpenBtn" href="#" target="_blank">Open</a>
